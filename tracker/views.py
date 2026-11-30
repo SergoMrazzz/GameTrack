@@ -29,9 +29,9 @@ RECENT_ORDER = (F("recent_rank").asc(nulls_last=True), F("last_played_at").desc(
 SORTS = {
     "recent": ("Ostatnio uruchamiane", RECENT_ORDER),
     "new": ("Ostatnio dodane", ("-added", "-pk")),
-    "name": ("Nazwa A–Z", ("game__title", "pk")),
-    "rating": ("Ocena", (F("rating").desc(nulls_last=True), "pk")),
-    "time": ("Czas gry", ("-minutes", "pk")),
+    "name": ("Tytuł A–Z", ("game__title", "pk")),
+    "rating": ("Ocena ↓", (F("rating").desc(nulls_last=True), "pk")),
+    "time": ("Czas gry ↓", ("-minutes", "pk")),
 }
 
 
@@ -114,17 +114,39 @@ def library(request):
         rows = rows.filter(
             Q(recent_rank__isnull=False) | Q(last_played_at__gte=timezone.now() - timedelta(days=14))
         )
-    sort = filters.get("sort") or ("recent" if only_recent else "new")
-    rows = rows.order_by(*SORTS.get(sort, SORTS["new"])[1])
+    raw_year = filters.get("year", "")
+    year = int(raw_year) if len(raw_year) <= 4 and raw_year.isascii() and raw_year.isdecimal() else 0
+    if year:
+        rows = rows.filter(game__release_date__year=year)
+
+    if filters.get("draw") == "1":
+        original = filters.copy()
+        original.pop("draw", None)
+        return_url = reverse("library", query=original)
+        pk = rows.order_by("?").values_list("pk", flat=True).first()
+        return redirect(entry_url(pk, return_url) if pk is not None else return_url)
+
+    default_sort = "recent" if only_recent else "new"
+    sort = filters.get("sort", default_sort)
+    if sort not in SORTS:
+        sort = default_sort
+    rows = rows.order_by(*SORTS[sort][1])
+    library_summary = rows.aggregate(total=Count("pk"), minutes=Sum("minutes", default=0), average=Avg("rating"))
     counts = Counter(base.order_by().values_list("status", flat=True))
     library_url = request.get_full_path()
+    scope = {}
+    if selected in Status.values:
+        scope["status"] = selected
+    if current_folder:
+        scope["folder"] = current_folder.pk
     return screen(request, "library", "Moja biblioteka", total=sum(counts.values()), selected=selected,
                   tabs=[(code, label, counts[code]) for code, label in Status.choices], sorts=SORTS.items(),
                   platforms=Platform.objects.order_by("name"), genres=Genre.objects.order_by("name"),
                   pager=Paginator(rows, 24).get_page(filters.get("page")),
                   sort=sort, steam_id=request.user.steam_id, folders=folders,
                   current_folder=current_folder, bulk=BulkMove(folders=folders),
-                  library_url=library_url,
+                  library_url=library_url, library_summary=library_summary,
+                  library_clear_url=reverse("library", query=scope), release_year=year or "",
                   banner_showcase_games=library_showcase(rows, library_url))
 
 

@@ -37,6 +37,12 @@
 </header>
 
 {% if page == "library" %}
+<div class="library-area">
+{% if banner_showcase_games.0.cover_url %}
+  <div class="library-ambient" aria-hidden="true">
+    <img data-cover src="{{ banner_showcase_games.0.cover_url }}" alt="" loading="lazy">
+  </div>
+{% endif %}
 <div class="tabs" aria-label="Status">
 <a href="{% querystring status=None page=None %}" {% if not selected %}aria-current="page"{% endif %}>Wszystkie {{ total }}</a>
 {% for code,label,count in tabs %}
@@ -73,31 +79,62 @@
   </details>
   {% endif %}
 </nav>
-<form class="panel" method="get">
-{% if selected %}<input type="hidden" name="status" value="{{ selected }}">{% endif %}
-{% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.pk|unlocalize }}">{% endif %}
-<label>Szukaj w bibliotece<input type="search" name="q" maxlength="100" value="{{ request.GET.q }}"></label>
-<details><summary>Filtry</summary><div class="filters">
-<label>Platforma<select name="platform"><option value="">Wszystkie</option>
-{% for item in platforms %}<option value="{{ item.pk }}"{% if request.GET.platform == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
-<label>Gatunek<select name="genre"><option value="">Wszystkie</option>
-{% for item in genres %}<option value="{{ item.pk }}"{% if request.GET.genre == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
-<label>Sortuj<select name="sort">{% for value,item in sorts %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ item.0 }}</option>{% endfor %}</select></label>
-<label><input type="checkbox" name="favorite" value="1"{% if request.GET.favorite == "1" %} checked{% endif %}> Tylko ulubione</label>
-<label><input type="checkbox" name="recent" value="1"{% if request.GET.recent == "1" %} checked{% endif %}> Ostatnio uruchamiane</label>
-</div></details>
-<div class="actions"><button>Szukaj i filtruj</button><a class="button secondary" href="{% url 'library' %}">Wyczyść</a></div>
+<form class="panel library-search" id="library-search" method="get">
+  {% if selected %}<input type="hidden" name="status" value="{{ selected }}">{% endif %}
+  {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.pk|unlocalize }}">{% endif %}
+  <div class="library-search-row">
+    <input type="search" name="q" maxlength="100" value="{{ request.GET.q }}" aria-label="Szukaj w bibliotece" placeholder="Szukaj w bibliotece...">
+    <button type="button" class="secondary" data-library-filters aria-controls="library-filters" aria-expanded="false" hidden>Filtry</button>
+    <button type="submit">Szukaj i filtruj</button>
+    <a class="button secondary" href="{{ library_clear_url }}">Wyczyść</a>
+  </div>
+  <div class="library-filters" id="library-filters">
+    <label>Platforma<select name="platform"><option value="">Wszystkie</option>
+    {% for item in platforms %}<option value="{{ item.pk }}"{% if request.GET.platform == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Gatunek<select name="genre"><option value="">Wszystkie</option>
+    {% for item in genres %}<option value="{{ item.pk }}"{% if request.GET.genre == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Rok wydania<input type="number" name="year" inputmode="numeric" min="1" max="9999" value="{{ release_year|unlocalize }}"></label>
+    <label class="library-filter-check"><input type="checkbox" name="favorite" value="1"{% if request.GET.favorite == "1" %} checked{% endif %}> Tylko ulubione</label>
+    <label class="library-filter-check"><input type="checkbox" name="recent" value="1"{% if request.GET.recent == "1" %} checked{% endif %}> Ostatnio uruchamiane</label>
+  </div>
 </form>
+
+<div class="library-toolbar" role="group" aria-label="Narzędzia biblioteki">
+  <div class="library-toolbar-group">
+    {% if pager.object_list %}
+    <div class="library-toolbar-group bulk-tools" data-bulk-tools hidden>
+      <button type="button" class="secondary" data-bulk-toggle aria-pressed="false" aria-controls="library-games">Wybierz gry</button>
+      <button type="button" class="secondary" data-bulk-all aria-pressed="false" hidden>Zaznacz wszystkie na stronie</button>
+    </div>
+    {% endif %}
+    <ul class="library-summary" aria-label="Statystyki bieżącego widoku">
+      <li class="pill">Gier: <strong>{{ library_summary.total }}</strong></li>
+      <li class="pill">Czas: <strong>{{ library_summary.minutes|hours }} godz.</strong></li>
+      <li class="pill">Śr. ocena: <strong>{% if library_summary.average is not None %}{{ library_summary.average|floatformat:1 }}/10{% else %}—{% endif %}</strong></li>
+    </ul>
+  </div>
+  <div class="library-toolbar-group">
+    <label class="library-sort">Sortuj
+      <select name="sort" form="library-search" data-library-sort>
+        {% for value,item in sorts %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ item.0 }}</option>{% endfor %}
+      </select>
+    </label>
+    <select data-library-layout aria-label="Układ biblioteki" hidden>
+      <option value="four">4 kolumny</option>
+      <option value="six">6 kolumn</option>
+      <option value="list">Lista</option>
+    </select>
+    {% if library_summary.total %}
+    <a class="button secondary" href="{% querystring draw='1' %}" data-library-link>Losuj grę</a>
+    {% else %}
+    <button type="button" class="secondary" disabled>Losuj grę</button>
+    {% endif %}
+  </div>
+</div>
 {% endif %}
 
 {% if page == "library" or page == "public" %}
 {% if page == "public" %}<h2>Ulubione gry</h2>{% endif %}
-{% if page == "library" and pager.object_list %}
-<div class="actions bulk-tools" data-bulk-tools hidden>
-  <button type="button" class="secondary" data-bulk-toggle aria-pressed="false" aria-controls="library-games">Wybierz gry</button>
-  <button type="button" class="secondary" data-bulk-all aria-pressed="false" hidden>Zaznacz wszystkie na stronie</button>
-</div>
-{% endif %}
 <div class="grid"{% if page == "library" %} id="library-games"{% endif %}>
 {% for item in pager %}
 <article class="card"{% if page == "library" %} data-library-entry="{{ item.pk|unlocalize }}"{% endif %}>
@@ -163,6 +200,7 @@
   <button type="button" class="secondary" data-bulk-cancel>Anuluj</button>
 </form>
 {% endif %}
+{% if page == "library" %}</div>{% endif %}
 
 {% if page == "entry" %}
 {% if next_url %}<p><a class="button secondary" href="{{ next_url }}">Wróć do biblioteki</a></p>{% endif %}

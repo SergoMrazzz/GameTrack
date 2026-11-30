@@ -469,3 +469,76 @@ html[data-theme="dark"] { --body-bg: var(--gt-bg); --body-fg: var(--gt-text); --
   .gametrack .library-banner-strip img, .gametrack .library-banner-title { transition: none; }
   .gametrack .library-banner-strip:is(:hover, :focus-visible) img { transform: skewX(16deg); }
 }
+
+/* Search, toolbar and ambient backdrop on the library page. */
+.gametrack .library-area { position: relative; isolation: isolate; }
+.gametrack .library-area::before,
+.gametrack .library-ambient {
+  position: absolute; z-index: -1; inset: 0 0 auto;
+  height: min(420px, 100%); pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 15%, #000 50%, transparent);
+}
+.gametrack .library-area::before {
+  content: "";
+  background:
+    radial-gradient(ellipse at 25% 10%, #6343a534, transparent 67%),
+    radial-gradient(ellipse at 82% 5%, #433d953e, transparent 70%);
+}
+.gametrack .library-ambient {
+  overflow: hidden;
+}
+.gametrack .library-ambient img {
+  width: 100%; height: 100%; object-fit: cover;
+  filter: blur(90px); opacity: .12;
+}
+.gametrack .library-area > .tabs { margin-block: 0 10px; }
+.gametrack .library-area > .folder-tabs { padding-block: 0; }
+.gametrack .library-search { padding: 10px; }
+.gametrack .library-search-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.gametrack .library-search-row input[type=search] {
+  flex: 1 1 260px; width: auto; min-width: 0; max-width: 100%;
+}
+.gametrack .library-filters {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px;
+  margin-top: 10px; padding: 10px; border: 1px solid var(--gt-border);
+  border-radius: var(--control-radius); background: var(--gt-field);
+}
+.gametrack .library-filters label { min-width: 0; }
+.gametrack .library-filter-check { display: flex; align-items: center; gap: 4px; }
+.gametrack .library-toolbar,
+.gametrack .library-toolbar-group {
+  display: flex; flex-wrap: wrap; align-items: center; min-width: 0;
+}
+.gametrack .library-toolbar { justify-content: space-between; gap: 12px; margin-block: 10px; }
+.gametrack .library-toolbar-group { gap: 8px; }
+.gametrack .library-toolbar .bulk-tools { margin: 0; }
+.gametrack .library-summary {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 0; margin: 0; list-style: none;
+}
+.gametrack .library-sort { display: flex; align-items: center; gap: 6px; }
+.gametrack .library-toolbar select { width: auto; max-width: 100%; }
+.gametrack #library-games { margin-block-start: 0; }
+.gametrack #library-games[data-layout="list"] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.gametrack #library-games[data-layout="list"] .card {
+  display: grid; grid-template-columns: clamp(72px, 16vw, 160px) minmax(0, 1fr);
+}
+.gametrack #library-games[data-layout="list"] .cover { min-height: 88px; aspect-ratio: auto; }
+.gametrack #library-games[data-layout="list"] .card section { padding: 10px 12px; overflow-wrap: anywhere; }
+.gametrack #library-games[data-layout="list"] .bulk-choice { inset: 6px auto auto 6px; }
+.gametrack #library-games[data-layout="list"] .game-metrics {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+}
+.gametrack #library-games[data-layout="list"] progress { width: min(100%, 120px); }
+
+@media (min-width: 1100px) {
+  .gametrack #library-games[data-layout="six"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
+  }
+  .gametrack #library-games[data-layout="six"] .card section { padding: 10px; }
+}
+@media (max-width: 600px) {
+  .gametrack .library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

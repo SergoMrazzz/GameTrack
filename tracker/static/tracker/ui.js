@@ -100,7 +100,9 @@ const bulkMove = document.querySelector("#bulk-move");
 const entryProgress = document.querySelector("#entry-progress");
 
 if (library) {
-  const key = `gametrack:library:${library.dataset.libraryUser}:${location.pathname}${location.search}`;
+  const filtersKey = new URLSearchParams(location.search);
+  filtersKey.sort();
+  const key = `gametrack:library:${library.dataset.libraryUser}:${location.pathname}?${filtersKey}`;
   const remember = () => {
     const visible = Array.from(document.querySelectorAll("[data-library-entry]"))
       .find((card) => {
@@ -203,3 +205,35 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-confirm]");
   if (button && !window.confirm(button.dataset.confirm)) event.preventDefault();
 });
+
+// Library controls share the GET form so sorting retains its filters.
+if (library) {
+  const filtersToggle = document.querySelector("[data-library-filters]");
+  const filterPanel = document.querySelector("#library-filters");
+  const sort = document.querySelector("[data-library-sort]");
+  const layout = document.querySelector("[data-library-layout]");
+  const grid = document.querySelector("#library-games");
+
+  filterPanel.hidden = true;
+  filtersToggle.hidden = false;
+  filtersToggle.addEventListener("click", () => {
+    filterPanel.hidden = !filterPanel.hidden;
+    filtersToggle.setAttribute("aria-expanded", String(!filterPanel.hidden));
+  });
+  sort.addEventListener("change", () => sort.form.requestSubmit());
+
+  const layoutKey = "gametrack:library-layout:" + library.dataset.libraryUser;
+  function restoreLayout() {
+    let mode;
+    try { mode = localStorage.getItem(layoutKey); } catch {}
+    if (["four", "six", "list"].includes(mode)) layout.value = mode;
+    grid.dataset.layout = layout.value;
+  }
+  restoreLayout();
+  layout.hidden = false;
+  window.addEventListener("pageshow", restoreLayout);
+  layout.addEventListener("change", () => {
+    grid.dataset.layout = layout.value;
+    try { localStorage.setItem(layoutKey, layout.value); } catch {}
+  });
+}
