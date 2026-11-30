@@ -33,33 +33,44 @@
 ## 🚀 Local Setup
 
 1. **Clone the repository:**
-   ```bash
-   git clone [https://github.com/SergoMrazzz/GameTrack.git](https://github.com/SergoMrazzz/GameTrack.git)
-   cd GameTrack
-   ```
-Create and activate a virtual environment:
 
-PowerShell
+```bash
+git clone https://github.com/SergoMrazzz/GameTrack.git
+cd GameTrack
+```
+
+2. **Create and activate a virtual environment (Windows PowerShell):**
+
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-Install dependencies:
+```
 
-PowerShell
+3. **Install dependencies:**
+
+```powershell
 python -m pip install -r requirements.txt
-Set environment variables (PowerShell):
+```
 
-PowerShell
+4. **Set environment variables (PowerShell):**
+
+```powershell
 $env:DJANGO_SECRET_KEY="your-stable-random-secret-key"
-# Optional server-wide fallback key (users can also add their own key in the UI):
-# $env:STEAM_API_KEY="your-32-char-steam-web-api-key"
-Run database migrations and start the server:
+$env:STEAM_API_KEY="your-optional-server-fallback-key"
+```
 
-PowerShell
+5. **Run database migrations and start the server:**
+
+```powershell
 python manage.py migrate
 python manage.py runserver
-Open http://127.0.0.1:8000/ in your browser.
+```
 
-🔐 Steam Integration Notes
-To import games and achievements, your Steam profile and Game details privacy setting must be set to Public.
+6. Open `[http://127.0.0.1:8000/](http://127.0.0.1:8000/)` in your browser.
 
-You can obtain a Steam Web API key at steamcommunity.com/dev/apikey and save it inside the app under Steam → Dodaj klucz.
+---
+
+## 🔐 Steam Integration Notes
+
+- To import games and achievements, your Steam profile and **Game details** privacy setting must be set to **Public**.
+- You can obtain a Steam Web API key at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) and save it inside the app under **Steam → Dodaj klucz**.
