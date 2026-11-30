@@ -36,3 +36,29 @@
    ```bash
    git clone [https://github.com/SergoMrazzz/GameTrack.git](https://github.com/SergoMrazzz/GameTrack.git)
    cd GameTrack
+Create and activate a virtual environment:
+
+PowerShell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+Install dependencies:
+
+PowerShell
+python -m pip install -r requirements.txt
+Set environment variables (PowerShell):
+
+PowerShell
+$env:DJANGO_SECRET_KEY="your-stable-random-secret-key"
+# Optional server-wide fallback key (users can also add their own key in the UI):
+# $env:STEAM_API_KEY="your-32-char-steam-web-api-key"
+Run database migrations and start the server:
+
+PowerShell
+python manage.py migrate
+python manage.py runserver
+Open http://127.0.0.1:8000/ in your browser.
+
+🔐 Steam Integration Notes
+To import games and achievements, your Steam profile and Game details privacy setting must be set to Public.
+
+You can obtain a Steam Web API key at steamcommunity.com/dev/apikey and save it inside the app under Steam → Dodaj klucz.
