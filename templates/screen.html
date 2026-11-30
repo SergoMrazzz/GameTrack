@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% load playtime l10n %}
+{% block content %}
+<header class="hero"{% if page == "library" %} id="library-overview"{% endif %}>
+<h1>{{ heading }}</h1>
+{% if page == "library" %}
+<p>{{ total }} gier w bibliotece</p>
+<div class="action-bar">
+  <a class="button" href="{% url 'catalog' %}">+ Dodaj grę</a>
+  {% if steam_id and steam_enabled %}
+  <form method="post" action="{% url 'library_sync' %}">
+    {% csrf_token %}<button class="secondary" {% if sync_job.active %}disabled{% endif %}>Synchronizuj ze Steam</button>
+  </form>
+  {% elif steam_id %}
+  <a class="button secondary" href="{% url 'steam_key' %}">Dodaj klucz Steam</a>
+  {% else %}
+  <a class="button secondary" href="{% url 'steam' %}">Połącz Steam</a>
+  {% endif %}
+</div>
+{% if sync_job.message and not sync_job.active %}<p class="sync-result muted">{{ sync_job.message }}</p>{% endif %}
+{% endif %}
+{% if page == "catalog" %}<a class="button" href="{% url 'manual' %}">+ Dodaj ręcznie</a>{% endif %}
+{% if page == "public" %}{% if player.avatar %}<img src="{{ player.avatar.url }}" width="60" alt="">{% endif %}<p>{{ total }} gier w bibliotece</p>{% endif %}
+</header>
+
+{% if page == "library" %}
+<div class="tabs" aria-label="Status">
+<a href="{% querystring status=None page=None %}" {% if not selected %}aria-current="page"{% endif %}>Wszystkie {{ total }}</a>
+{% for code,label,count in tabs %}
+<a href="{% querystring status=code page=None %}" {% if selected == code %}aria-current="page"{% endif %}>{{ label }} {{ count }}</a>
+{% endfor %}
+</div>
+<form class="panel" method="get">
+{% if selected %}<input type="hidden" name="status" value="{{ selected }}">{% endif %}
+<label>Szukaj w bibliotece<input type="search" name="q" maxlength="100" value="{{ request.GET.q }}"></label>
+<details><summary>Filtry</summary><div class="filters">
+<label>Platforma<select name="platform"><option value="">Wszystkie</option>
+{% for item in platforms %}<option value="{{ item.pk }}"{% if request.GET.platform == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+<label>Gatunek<select name="genre"><option value="">Wszystkie</option>
+{% for item in genres %}<option value="{{ item.pk }}"{% if request.GET.genre == item.pk|stringformat:"s" %} selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+<label>Sortuj<select name="sort">{% for value,item in sorts %}<option value="{{ value }}"{% if sort == value %} selected{% endif %}>{{ item.0 }}</option>{% endfor %}</select></label>
+<label><input type="checkbox" name="favorite" value="1"{% if request.GET.favorite == "1" %} checked{% endif %}> Tylko ulubione</label>
+<label><input type="checkbox" name="recent" value="1"{% if request.GET.recent == "1" %} checked{% endif %}> Ostatnio uruchamiane</label>
+</div></details>
+<div class="actions"><button>Szukaj i filtruj</button><a class="button secondary" href="{% url 'library' %}">Wyczyść</a></div>
+</form>
+{% endif %}
+
+{% if page == "library" or page == "public" %}
+{% if page == "public" %}<h2>Ulubione gry</h2>{% endif %}
+<div class="grid">
+{% for item in pager %}
+<article class="card">
+<div class="cover">{% if item.game.artwork %}<img data-cover src="{{ item.game.artwork }}" alt="" loading="lazy">{% endif %}</div>
+<section><h3>{% if page == "library" %}<a href="{% url 'entry' item.pk %}">{{ item.game.title }}</a>{% else %}{{ item.game.title }}{% endif %}</h3>
+<span class="pill">{{ item.get_status_display }}</span> {% if item.favorite %}★{% endif %}
+{% if item.platform %}<span class="muted">{{ item.platform }}</span>{% endif %}
+{% if page == "library" %}
+<div class="game-metrics">
+  <span title="{{ item.minutes }} min">Łącznie · <strong>{{ item.minutes|hours }} godz.</strong></span>
+  {% if item.minutes_2weeks is not None %}<span>Ostatnie 2 tyg. · {{ item.minutes_2weeks|hours }} godz.</span>{% endif %}
+  {% with percent=item.achievement_progress %}
+  {% if percent is not None %}
+    <span>Osiągnięcia Steam · <strong>{{ percent }}%</strong>{% if item.steam_achievements_total %} ({{ item.steam_achievements_unlocked }}/{{ item.steam_achievements_total }}){% endif %}</span>
+    <progress max="100" value="{{ percent }}" aria-label="Osiągnięcia Steam"></progress>
+  {% elif item.steam_achievements_total == 0 %}
+    <span>Osiągnięcia Steam · brak osiągnięć</span>
+  {% elif item.game.steam_app_id %}
+    <span>Osiągnięcia Steam · brak danych</span>
+  {% endif %}
+  {% endwith %}
+</div>
+{% endif %}
+</section></article>
+{% empty %}<p class="muted">Brak gier.</p>{% endfor %}
+</div>
+{% endif %}
+
+{% if page == "catalog" %}
+<form class="panel" method="get"><label>Nazwa gry<input name="q" type="search" maxlength="100" value="{{ q }}"></label><button>Szukaj</button></form>
+<div class="grid">
+{% for game in pager %}<article class="card">
+<div class="cover">{% if game.artwork %}<img data-cover src="{{ game.artwork }}" alt="" loading="lazy">{% endif %}</div>
+<section><h3>{{ game.title }}</h3>
+{% if game.pk in owned_ids %}<span class="muted">W bibliotece</span>
+{% else %}<form method="post" action="{% url 'catalog_add' game.pk %}">{% csrf_token %}<button>Dodaj</button></form>{% endif %}
+</section></article>
+{% empty %}<p>Brak pasujących gier.</p>{% endfor %}
+</div>
+{% endif %}
+
+{% if pager.has_other_pages %}
+<div class="panel action-bar" aria-label="Strony wyników">
+{% if pager.has_previous %}<a class="button secondary" href="{% querystring page=pager.previous_page_number %}">Poprzednia</a>{% endif %}
+<span>Strona {{ pager.number }} z {{ pager.paginator.num_pages }}</span>
+{% if pager.has_next %}<a class="button secondary" href="{% querystring page=pager.next_page_number %}">Następna</a>{% endif %}
+</div>
+{% endif %}
+
+{% if page == "entry" %}
+<div class="detail">
+<section class="panel"><h2>Informacje o grze</h2>
+<div class="cover">{% if row.game.artwork %}<img data-cover src="{{ row.game.artwork }}" alt="">{% endif %}</div>
+<p>{{ row.game.description }}</p>
+{% if row.game.developer %}<p>Producent · {{ row.game.developer }}</p>{% endif %}
+{% if row.game.release_date %}<p>Premiera · {{ row.game.release_date }}</p>{% endif %}
+{% for genre in row.game.genres.all %}<span class="pill">{{ genre }}</span> {% endfor %}
+{% if row.game.steam_app_id %}
+<div class="action-bar game-actions">
+  <a class="button secondary" href="https://store.steampowered.com/app/{{ row.game.steam_app_id }}/">Zobacz na Steam</a>
+  <form method="post" action="{% url 'steam_game' row.pk 'metadata' %}">
+    {% csrf_token %}<button class="secondary">Odśwież metadane</button>
+  </form>
+</div>
+{% endif %}</section>
+<section class="panel"><h2>Mój postęp</h2>
+<form method="post" id="entry-progress" action="{% url 'entry' row.pk %}">
+  {% csrf_token %}{{ form.as_p }}
+</form>
+<div class="actions spaced">
+  <button form="entry-progress">Zapisz postęp</button>
+  <form method="post" action="{% url 'remove' row.pk %}" onsubmit="return confirm('Usunąć wpis i jego cele?')">
+    {% csrf_token %}<button class="danger">Usuń z biblioteki</button>
+  </form>
+</div>
+</section>
+{% include "goals.html" %}
+</div>
+{% endif %}
+
+{% if page == "form" %}
+<form method="post" enctype="multipart/form-data" class="panel narrow form-stack">
+  {% csrf_token %}{{ form.as_p }}<button>Zapisz</button>
+</form>
+{% endif %}
+
+{% if page == "profile" %}
+<div class="profile-layout" id="profile-overview">
+  <section class="panel">
+    <div class="profile-identity">
+      {% include "profile_avatar.html" with person=player %}
+      <div>
+        <h2>{{ player.display_name }}</h2>
+        <span class="pill">{% if player.public %}Profil publiczny{% else %}Profil prywatny{% endif %}</span>
+        <span class="pill">{% if steam_id %}Steam połączony{% else %}Steam niepołączony{% endif %}</span>
+        {% if steam_id %}<p class="muted profile-steam-id">SteamID · {{ steam_id }}</p>{% endif %}
+      </div>
+    </div>
+    <dl class="profile-metrics">
+      <div><dt>Gry</dt><dd>{{ summary.total }}</dd></div>
+      <div><dt>Ukończone</dt><dd>{{ summary.completed }}</dd></div>
+      <div><dt>100%</dt><dd>{{ summary.perfect }}</dd></div>
+      <div><dt>Czas gry</dt><dd title="{{ summary.minutes|default:'0' }} min">{{ summary.minutes|hours }} godz.</dd></div>
+    </dl>
+    <h2>Ostatnio uruchomione gry</h2>
+    <ul class="profile-games">
+      {% for item in recent %}
+      <li class="played-item">
+        <div><a href="{% url 'entry' item.pk %}">{{ item.game.title }}</a>
+          {% if item.last_played_at %}<time datetime="{{ item.last_played_at|date:'c' }}">{{ item.last_played_at|date:"d.m.Y" }}</time>{% endif %}
+        </div>
+        <span class="pill">{{ item.get_status_display }}</span>
+        <span class="played-hours" title="{{ item.minutes }} min">{{ item.minutes|hours }} godz.</span>
+      </li>
+      {% empty %}<li class="muted">Brak danych o uruchomieniach. Zsynchronizuj bibliotekę ze Steam.</li>{% endfor %}
+    </ul>
+  </section>
+  <aside class="panel">
+    <h2>Działania</h2>
+    <div class="action-stack">
+      <a class="button" href="{% url 'profile_settings' %}">Edytuj profil</a>
+      {% if steam_id and steam_enabled %}
+      <form method="post" action="{% url 'profile_sync' %}">
+        {% csrf_token %}<button class="secondary" {% if sync_job.active %}disabled{% endif %}>Synchronizuj ze Steam</button>
+      </form>
+      {% elif steam_id %}
+      <a class="button secondary" href="{% url 'steam_key' %}">Dodaj klucz Steam</a>
+      {% else %}
+      <a class="button secondary" href="{% url 'steam' %}">Połącz Steam</a>
+      {% endif %}
+      {% if player.public %}<a class="button secondary" href="{% url 'public' player.username %}">Otwórz publiczny profil</a>{% endif %}
+    </div>
+    {% if sync_job.message and not sync_job.active %}<p class="muted sync-result">{{ sync_job.message }}</p>{% endif %}
+  </aside>
+</div>
+{% endif %}
+
+{% if page == "profile_settings" %}
+<div class="profile-layout">
+  <section class="panel">
+    <h2>Dane profilu</h2>
+    <form method="post" enctype="multipart/form-data" class="form-stack">
+      {% csrf_token %}{{ form.as_p }}<button>Zapisz profil</button>
+    </form>
+  </section>
+  <aside class="panel">
+    <h2>Ustawienia konta</h2>
+    <div class="action-stack">
+      <a class="button secondary" href="{% if user.has_usable_password %}{% url 'account_change_password' %}{% else %}{% url 'account_set_password' %}{% endif %}">Ustawienia hasła</a>
+      <a class="button secondary" href="{% url 'steam' %}">Ustawienia Steam</a>
+      <a class="button secondary" href="{% url 'steam_key' %}">Klucz API</a>
+      <a class="button" href="{% url 'profile' %}">Wróć do profilu</a>
+    </div>
+  </aside>
+</div>
+{% endif %}
+
+{% if page == "stats" %}
+<section class="panel stats-toolbar" aria-label="Zakres statystyk">
+  <h2>Podsumowanie roku</h2>
+  <form class="action-bar" method="get">
+    <label for="stats-year">Rok</label>
+    <select id="stats-year" name="year">
+      {% for value in years %}<option value="{{ value }}"{% if value == year %} selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select>
+    <button>Pokaż</button>
+  </form>
+</section>
+<div class="grid stats-cards">
+{% for label,count in counts %}<div class="panel">{{ label }} <strong>{{ count }}</strong></div>{% endfor %}
+</div>
+<div class="panel">
+<p>{{ data.total }} gier · <strong>{{ data.time|hours }} godz.</strong> ({{ data.time|grouped_minutes }} min) · Średnia {{ data.avg|floatformat:1|default:"—" }}</p>
+<h2>Ukończone w {{ year }} roku · {{ completed }}</h2>
+<ul class="month-chart" aria-label="Liczba ukończonych gier w miesiącach">
+{% for label, value in months %}
+  <li>
+    <span class="month-count">{{ value }}</span>
+    <span class="month-track" aria-hidden="true"><span style="height:{% widthratio value chart_max 100 %}%"></span></span>
+    <span class="muted">{{ label }}</span>
+  </li>
+{% endfor %}
+</ul>
+<h2>Najczęstsze gatunki</h2>
+{% for genre in genres %}<span class="pill">{{ genre }} · {{ genre.amount }}</span> {% empty %}<p>Brak danych.</p>{% endfor %}
+</div>
+<div class="stats-list-grid">
+  <section class="panel" aria-labelledby="top-games-title">
+    <h2 id="top-games-title">Najwięcej rozegranych godzin</h2>
+    <ol class="stats-game-list">
+    {% for item in top_games %}
+      <li>
+        <div class="stats-game-line">
+          <a href="{% url 'entry' item.pk %}">{{ item.game.title }}</a>
+          <strong>{{ item.minutes|hours }} godz.</strong>
+        </div>
+        <progress value="{{ item.minutes|unlocalize }}" max="{{ top_max|unlocalize }}"
+                  aria-label="{{ item.game.title }} · czas w stosunku do lidera"></progress>
+      </li>
+    {% empty %}
+      <li class="muted">Brak gier z zapisanym czasem.</li>
+    {% endfor %}
+    </ol>
+  </section>
+  <section class="panel" aria-labelledby="stats-recent-title">
+    <h2 id="stats-recent-title">Ostatnio uruchamiane gry</h2>
+    <ul class="stats-game-list">
+    {% for item in recent_games %}
+      <li>
+        <div class="stats-game-line">
+          <a href="{% url 'entry' item.pk %}">{{ item.game.title }}</a>
+          {% if item.last_played_at %}<time datetime="{{ item.last_played_at|date:'c' }}">{{ item.last_played_at|date:"d.m.Y" }}</time>{% endif %}
+        </div>
+        <div class="stats-game-times">
+          <span>Ostatnie 2 tyg. · {% if item.minutes_2weeks is not None %}{{ item.minutes_2weeks|hours }} godz.{% else %}brak danych{% endif %}</span>
+          <span>Łącznie · <strong>{{ item.minutes|hours }} godz.</strong></span>
+        </div>
+      </li>
+    {% empty %}
+      <li class="muted">Brak danych o ostatnich uruchomieniach.</li>
+    {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+
+{% if page == "steam" %}
+<section class="panel narrow" id="steam-overview">
+  <h2>Połączenie ze Steam</h2>
+  <p class="muted">Import wymaga publicznego profilu Steam i publicznych szczegółów gier.</p>
+  {% if steam_id %}
+  <p>SteamID · {{ steam_id }}</p>
+  {% if user.last_import %}<p>Ostatni import · {{ user.last_import }} · Dodano {{ user.import_added }}, zaktualizowano {{ user.import_updated }}.</p>{% endif %}
+  <div class="actions">
+    {% if steam_enabled %}
+    <form method="post" action="{% url 'steam_action' 'library' %}">
+      {% csrf_token %}<button {% if sync_job.active %}disabled{% endif %}>Synchronizuj ze Steam</button>
+    </form>
+    {% endif %}
+    <a class="button secondary" href="{% url 'socialaccount_connections' %}">Zarządzaj połączeniami</a>
+  </div>
+  {% if sync_job.message and not sync_job.active %}<p class="sync-result muted">{{ sync_job.message }}</p>{% endif %}
+  {% else %}
+  <form method="post" action="{% url 'steam_login' %}?process=connect&amp;next={% url 'steam' %}">{% csrf_token %}<button>Połącz Steam</button></form>
+  {% endif %}
+  <hr>
+  <h2>Klucz Steam Web API</h2>
+  <p class="muted">{% if key_saved %}Zapisano klucz osobisty.{% elif steam_enabled %}Używany jest klucz serwera.{% else %}Do importu potrzebny jest klucz API.{% endif %}</p>
+  <a class="button secondary" href="{% url 'steam_key' %}">{% if key_saved %}Zarządzaj kluczem{% else %}Dodaj klucz{% endif %}</a>
+</section>
+{% endif %}
+
+{% if page == "steam_key" %}
+<section class="panel narrow">
+  <p class="muted">{% if key_saved %}Osobisty klucz jest zapisany.{% elif steam_enabled %}Używany jest klucz serwera.{% else %}Brak skonfigurowanego klucza.{% endif %}</p>
+  <form class="form-stack" method="post" id="steam-key-fields">
+    {% csrf_token %}{{ form.as_p }}
+  </form>
+  <div class="actions spaced">
+    <button form="steam-key-fields" name="action" value="save">{% if key_saved %}Zaktualizuj klucz{% else %}Zapisz klucz{% endif %}</button>
+    {% if key_saved %}
+    <form method="post">
+      {% csrf_token %}<button name="action" value="clear" class="danger">Usuń osobisty klucz</button>
+    </form>
+    {% endif %}
+    <a class="button secondary" href="{% url 'steam' %}">Wróć do ustawień Steam</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

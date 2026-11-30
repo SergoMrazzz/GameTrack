@@ -1,0 +1,6 @@
+{% with avatar=person.profile_avatar %}
+<div class="profile-avatar" aria-hidden="true">
+  <span>{{ person.display_name|slice:":1"|upper }}</span>
+  {% if avatar %}<img src="{{ avatar }}" alt="" data-cover referrerpolicy="no-referrer">{% endif %}
+</div>
+{% endwith %}

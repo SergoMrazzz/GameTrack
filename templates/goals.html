@@ -1,0 +1,47 @@
+<section class="panel checklist" id="goals" aria-live="polite">
+  <h2 tabindex="-1">Checklista celów</h2>
+  <p class="notice" data-goal-error role="status" hidden></p>
+  <p>Postęp celów · {{ row.progress }}%</p>
+  <progress max="100" value="{{ row.progress }}" aria-label="Postęp celów"></progress>
+  <ul class="goals">
+  {% for item in row.goals.all %}
+    <li class="goal-item">
+      <form class="goal-toggle" method="post" action="{% url 'goal' row.pk item.pk 'toggle' %}" data-goal-form>
+        {% csrf_token %}
+        <button class="secondary mini" name="done" value="{{ item.done|yesno:'0,1' }}"
+                type="submit" aria-pressed="{{ item.done|yesno:'true,false' }}"
+                aria-label="Zmień stan celu {{ item.title }}">{{ item.done|yesno:"✓,○" }}</button>
+      </form>
+      <div class="goal-copy">
+        <span{% if item.done %} class="done"{% endif %} title="{{ item.title }}">{{ item.title }}</span>
+        {% if item.description %}<small title="{{ item.description }}">{{ item.description }}</small>{% endif %}
+      </div>
+      <details class="goal-editor"{% if editing.instance.pk == item.pk %} open{% endif %}>
+        <summary>Edytuj</summary>
+        <form method="post" action="{% url 'goal' row.pk item.pk 'edit' %}" data-goal-form>
+          {% csrf_token %}
+          {% if editing.instance.pk == item.pk %}{{ editing.as_p }}
+          {% else %}
+          <p><label>Nazwa celu<input name="title" value="{{ item.title }}" maxlength="200" required></label></p>
+          <p><label>Opis<textarea name="description" rows="2">{{ item.description }}</textarea></label></p>
+          {% endif %}
+          <button>Zapisz cel</button>
+        </form>
+      </details>
+      <form class="goal-delete" method="post" action="{% url 'goal' row.pk item.pk 'delete' %}" data-goal-form>
+        {% csrf_token %}<button class="danger mini" aria-label="Usuń {{ item.title }}">×</button>
+      </form>
+    </li>
+  {% empty %}<li>Brak celów.</li>{% endfor %}
+  </ul>
+  <div class="vertical-actions">
+  <form class="form-stack" method="post" action="{% url 'goal_add' row.pk %}" data-goal-form>
+    {% csrf_token %}{{ goal_form.as_p }}<button>Dodaj cel</button>
+  </form>
+  {% if row.game.steam_app_id and steam_enabled %}
+  <form method="post" action="{% url 'steam_game' row.pk 'achievements' %}">
+    {% csrf_token %}<button class="secondary">Importuj osiągnięcia</button>
+  </form>
+  {% endif %}
+  </div>
+</section>

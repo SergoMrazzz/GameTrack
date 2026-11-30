@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel narrow auth-panel auth-polish">
+  <h1>Załóż konto</h1>
+  <form class="form-stack auth-stack" method="post" action="{% url 'account_signup' %}">
+    {% csrf_token %}{{ redirect_field }}{{ form.as_p }}<button>Zarejestruj się</button>
+  </form>
+  <p class="auth-switch">Masz już konto? <a class="auth-link" href="{% url 'account_login' %}">Zaloguj się</a></p>
+</section>
+{% endblock %}

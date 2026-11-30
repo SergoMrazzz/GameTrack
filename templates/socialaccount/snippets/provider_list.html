@@ -1,0 +1,12 @@
+{% load socialaccount %}
+{% get_providers as providers %}
+{% for provider in providers %}
+{% if provider.id == "steam" %}
+{% provider_login_url provider process=process as steam_url %}
+{% if process != "connect" or not user.steam_id %}
+<form method="post" action="{{ steam_url }}">
+  {% csrf_token %}<button class="secondary">{% if process == "connect" %}Połącz Steam{% else %}Zaloguj przez Steam{% endif %}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endfor %}

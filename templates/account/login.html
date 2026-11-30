@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel narrow auth-panel auth-polish">
+  <h1>Zaloguj się</h1>
+  <form class="auth-stack" method="post" action="{% url 'account_login' %}">
+    {% csrf_token %}{{ redirect_field }}{{ form.non_field_errors }}
+    {% for field in form %}
+      {% if field.is_hidden %}{{ field }}
+      {% elif field.name == "remember" %}
+      <label class="check-line">{{ field }} {{ field.label }}</label>{{ field.errors }}
+      {% else %}
+      <div class="auth-field">
+        <div class="field-heading">
+          {{ field.label_tag }}
+          {% if field.name == "password" %}
+          <a class="auth-link" href="{% url 'account_reset_password' %}">Zapomniałeś hasła?</a>
+          {% endif %}
+        </div>
+        {{ field }}{{ field.errors }}
+      </div>
+      {% endif %}
+    {% endfor %}
+    <button>Zaloguj</button>
+  </form>
+  <div class="auth-stack auth-alternatives">
+    <form method="post" action="{% url 'steam_login' %}">
+      {% csrf_token %}<button class="secondary">Zaloguj przez Steam</button>
+    </form>
+    {% if demo %}
+    <form method="post" action="{% url 'demo' %}">
+      {% csrf_token %}<button class="secondary">Otwórz wersję demo</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="auth-switch">Nie masz konta? <a class="auth-link" href="{% url 'account_signup' %}">Załóż konto</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ heading|default:"Konto" }} · GameTrack{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'tracker/theme.css' %}">
+<script src="{% static 'tracker/ui.js' %}" defer></script>
+{% block extra_head %}{% endblock %}
+</head>
+<body class="gametrack">
+<a class="skip-link" href="#main">Przejdź do treści</a>
+<header class="site-header"><nav class="shell actions" aria-label="Menu">
+<a class="brand" href="{% url 'library' %}">Game<span>Track</span></a>
+{% if user.is_authenticated %}
+<a class="button secondary nav-link" href="{% url 'library' %}">Biblioteka</a><a class="button secondary nav-link" href="{% url 'stats' %}">Statystyki</a>
+<a class="button secondary nav-link" href="{% url 'steam' %}">Steam</a><a class="button secondary nav-link" href="{% url 'profile' %}">Profil</a>
+{% if user.is_staff %}<a class="button secondary nav-link" href="{% url 'admin:index' %}">Admin</a>{% endif %}
+<form action="{% url 'account_logout' %}" method="post">{% csrf_token %}<button class="secondary nav-link">Wyloguj</button></form>
+{% else %}
+<a class="button secondary nav-link" href="{% url 'account_login' %}">Zaloguj się</a><a class="button secondary nav-link" href="{% url 'account_signup' %}">Załóż konto</a>
+{% endif %}
+</nav></header>
+<main class="shell" id="main">
+{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+{% if sync_job.active %}
+<form class="panel sync-banner" action="{% url 'steam_sync_step' %}" method="post" data-steam-sync>
+  {% csrf_token %}
+  <span data-sync-message role="status">{{ sync_job.message }}</span>
+  <noscript><button>Kontynuuj synchronizację</button></noscript>
+</form>
+{% endif %}
+{% block main_content %}{% block content %}{% endblock %}{% endblock %}
+</main>
+{% block extra_body %}{% endblock %}
+</body>
+</html>
