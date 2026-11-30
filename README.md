@@ -36,6 +36,7 @@
    ```bash
    git clone [https://github.com/SergoMrazzz/GameTrack.git](https://github.com/SergoMrazzz/GameTrack.git)
    cd GameTrack
+   ```
 Create and activate a virtual environment:
 
 PowerShell
