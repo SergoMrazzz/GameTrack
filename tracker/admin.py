@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Entry, Game, Genre, Goal, Platform, User
+from .models import Entry, Game, GameFolder, Genre, Goal, Platform, User
 from .steam import SteamError, sync_game
 
 
@@ -22,6 +22,15 @@ class GameAdmin(admin.ModelAdmin):
                 sync_game(game, force=True)
             except SteamError as error:
                 self.message_user(request, f"{game.title} — {error}", level="warning")
+
+
+@admin.register(GameFolder)
+class GameFolderAdmin(admin.ModelAdmin):
+    list_display = ["name", "user", "created_at"]
+    search_fields = ["name", "user__username"]
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("user",) if obj else ()
 
 
 admin.site.register([Entry, Genre, Goal, Platform])

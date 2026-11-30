@@ -93,3 +93,113 @@ if (steamSync) {
   }
   continueSync();
 }
+
+// The form's hidden next value is checked again on the server.
+const library = document.querySelector("[data-library-user]");
+const bulkMove = document.querySelector("#bulk-move");
+const entryProgress = document.querySelector("#entry-progress");
+
+if (library) {
+  const key = `gametrack:library:${library.dataset.libraryUser}:${location.pathname}${location.search}`;
+  const remember = () => {
+    const visible = Array.from(document.querySelectorAll("[data-library-entry]"))
+      .find((card) => {
+        const rect = card.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top < window.innerHeight;
+      });
+    const position = {
+      y: window.scrollY,
+      id: visible?.dataset.libraryEntry,
+      top: visible?.getBoundingClientRect().top,
+    };
+    try { sessionStorage.setItem(key, JSON.stringify(position)); } catch {}
+  };
+
+  document.addEventListener("click", (event) => {
+    if (!event.defaultPrevented && event.target.closest("[data-library-link]")
+        && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) remember();
+  });
+  bulkMove?.addEventListener("submit", remember);
+  window.addEventListener("pageshow", () => {
+    let saved;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(key));
+      sessionStorage.removeItem(key);
+    } catch { return; }
+    if (!Number.isFinite(saved?.y)) return;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const anchor = Array.from(document.querySelectorAll("[data-library-entry]"))
+        .find((card) => card.dataset.libraryEntry === saved.id);
+      const top = anchor && Number.isFinite(saved.top)
+        ? window.scrollY + anchor.getBoundingClientRect().top - saved.top
+        : saved.y;
+      window.scrollTo({top, behavior: "instant"});
+    }));
+  });
+}
+
+if (bulkMove) {
+  const tools = document.querySelector("[data-bulk-tools]");
+  const toggle = tools.querySelector("[data-bulk-toggle]");
+  const all = tools.querySelector("[data-bulk-all]");
+  const choices = Array.from(document.querySelectorAll(".bulk-choice"));
+  const boxes = choices.map((label) => label.querySelector("input"));
+  let selecting = false;
+
+  function updateBulk() {
+    const count = boxes.filter((box) => box.checked).length;
+    all.setAttribute("aria-pressed", String(count === boxes.length));
+    bulkMove.hidden = !selecting || count === 0;
+    bulkMove.querySelector("[data-bulk-count]").textContent = `Wybrano: ${count}`;
+    bulkMove.querySelector("[data-bulk-submit]").disabled =
+      count === 0 || (!bulkMove.elements.status.value && !bulkMove.elements.folder.value);
+  }
+
+  function setSelecting(active) {
+    selecting = active;
+    toggle.setAttribute("aria-pressed", String(active));
+    toggle.textContent = active ? "Zakończ wybieranie" : "Wybierz gry";
+    all.hidden = !active;
+    for (const label of choices) label.hidden = !active;
+    if (!active) {
+      for (const box of boxes) box.checked = false;
+      bulkMove.reset();
+    }
+    updateBulk();
+  }
+
+  tools.hidden = false;
+  setSelecting(false);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) setSelecting(false);
+  });
+  toggle.addEventListener("click", () => setSelecting(!selecting));
+  all.addEventListener("click", () => {
+    const checked = boxes.some((box) => !box.checked);
+    for (const box of boxes) box.checked = checked;
+    updateBulk();
+  });
+  for (const box of boxes) box.addEventListener("change", updateBulk);
+  bulkMove.addEventListener("change", updateBulk);
+  bulkMove.querySelector("[data-bulk-cancel]").addEventListener("click", () => {
+    setSelecting(false);
+    toggle.focus({preventScroll: true});
+  });
+}
+
+if (entryProgress) {
+  const started = entryProgress.elements.started;
+  const unknown = entryProgress.elements.started_date_unknown;
+  const syncDate = () => {
+    started.disabled = unknown.checked;
+    if (unknown.checked) started.value = "";
+  };
+  unknown.addEventListener("change", syncDate);
+  window.addEventListener("pageshow", syncDate);
+  syncDate();
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-confirm]");
+  if (button && !window.confirm(button.dataset.confirm)) event.preventDefault();
+});

@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import Entry, Game, Goal, Platform, Status, User
+from .models import Entry, Game, GameFolder, Goal, Platform, Status, User
 
 
 def image_limit(image):
@@ -27,21 +27,47 @@ class ManualGame(forms.ModelForm):
 class Progress(forms.ModelForm):
     class Meta:
         model = Entry
-        fields = ["status", "platform", "rating", "minutes", "started", "finished", "favorite", "notes"]
+        fields = ["status", "folder", "platform", "rating", "minutes", "started",
+                  "started_date_unknown", "finished", "favorite", "notes"]
         labels = dict(status="Status", platform="Platforma", rating="Ocena (1–10)", minutes="Czas gry (min)",
-                      started="Rozpoczęcie", finished="Ukończenie", favorite="Ulubiona", notes="Notatki")
+                      folder="Folder", started="Rozpoczęto", started_date_unknown="Nie pamiętam, kiedy zacząłem",
+                      finished="Ukończenie", favorite="Ulubiona", notes="Notatki")
         widgets = {field: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d") for field in ("started", "finished")}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["folder"].queryset = GameFolder.objects.filter(user_id=self.instance.user_id)
+        self.fields["folder"].empty_label = "Bez folderu"
+        self.fields["started"].disabled = bool(self["started_date_unknown"].value())
 
     def clean(self):
         data = super().clean()
         today, status = timezone.localdate(), data.get("status")
-        if status == Status.PLAYING and not data.get("started"):
+        if data.get("started_date_unknown"):
+            data["started"] = None
+        elif status == Status.PLAYING and not data.get("started"):
             data["started"] = today
         if status in {Status.COMPLETED, Status.PERFECT} and not data.get("finished"):
             data["finished"] = today
         if data.get("started") and data.get("finished") and data["finished"] < data["started"]:
             self.add_error("finished", "Ukończenie nie może poprzedzać rozpoczęcia.")
         return data
+
+
+class FolderName(forms.Form):
+    name = forms.CharField(label="Nazwa folderu", max_length=80)
+
+
+class BulkMove(forms.Form):
+    status = forms.ChoiceField(choices=[("", "Bez zmian"), *Status.choices], required=False)
+    folder = forms.ChoiceField(required=False)
+
+    def __init__(self, *args, folders, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["folder"].choices = [
+            ("", "Bez zmian"), ("none", "Usuń z folderu"),
+            *((str(item.pk), item.name) for item in folders),
+        ]
 
 
 class GoalForm(forms.ModelForm):

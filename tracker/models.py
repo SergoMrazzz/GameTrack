@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models as m
 from django.utils import timezone
@@ -72,6 +73,19 @@ class Game(m.Model):
         return self.cover_url
 
 
+class GameFolder(m.Model):
+    user = m.ForeignKey(User, on_delete=m.CASCADE, related_name="game_folders")
+    name = m.CharField(max_length=80)
+    created_at = m.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [m.UniqueConstraint(fields=["user", "name"], name="unique_user_folder_name")]
+
+    def __str__(self):
+        return self.name
+
+
 class Entry(m.Model):
     user = m.ForeignKey(User, on_delete=m.CASCADE, related_name="library")
     game = m.ForeignKey(Game, on_delete=m.CASCADE)
@@ -85,7 +99,9 @@ class Entry(m.Model):
     steam_achievement_percent = m.PositiveSmallIntegerField(null=True, blank=True)
     steam_achievements_total = m.PositiveIntegerField(null=True, blank=True)
     steam_achievements_unlocked = m.PositiveIntegerField(null=True, blank=True)
+    folder = m.ForeignKey(GameFolder, on_delete=m.SET_NULL, null=True, blank=True, related_name="entries")
     started = m.DateField(blank=True, null=True)
+    started_date_unknown = m.BooleanField(default=False)
     finished = m.DateField(blank=True, null=True)
     favorite = m.BooleanField(default=False)
     notes = m.TextField(blank=True)
@@ -97,7 +113,13 @@ class Entry(m.Model):
             m.UniqueConstraint(fields=["user", "game"], name="unique_library_game"),
             m.CheckConstraint(condition=m.Q(rating__isnull=True) | m.Q(rating__range=(1, 10)), name="valid_rating"),
             m.CheckConstraint(condition=m.Q(status__in=Status.values), name="valid_status"),
+            m.CheckConstraint(condition=m.Q(started_date_unknown=False) | m.Q(started__isnull=True), name="unknown_start_without_date"),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.folder_id and not GameFolder.objects.filter(pk=self.folder_id, user_id=self.user_id).exists():
+            raise ValidationError({"folder": "Wybierz folder należący do właściciela gry."})
 
     @property
     def achievement_progress(self):

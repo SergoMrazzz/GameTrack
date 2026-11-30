@@ -73,6 +73,9 @@ class SteamCallback(SteamOpenIDCallbackView):
 
 urlpatterns = [
     path("", views.library, name="library"),
+    path("biblioteka/przenies/", views.bulk_move, name="bulk_move"),
+    path("biblioteka/foldery/nowy/", views.manage_folder, name="folder_new"),
+    path("biblioteka/foldery/<int:pk>/", views.manage_folder, name="folder_edit"),
     path("biblioteka/synchronizuj/", views.steam_action, {"action": "collection"}, name="library_sync"),
     path("demo/", views.demo_login, name="demo"),
     path("katalog/", views.catalog, name="catalog"),
